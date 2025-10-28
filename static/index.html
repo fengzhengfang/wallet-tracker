@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>钱包追踪系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            animation: fadeIn 0.5s;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 28px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .input-group {
+            margin-bottom: 16px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 8px;
+        }
+        
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-item {
+            text-align: center;
+            padding: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            color: white;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin: 20px 0;
+        }
+        
+        .positions {
+            margin-top: 20px;
+        }
+        
+        .position-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        
+        .position-item.positive {
+            border-left: 4px solid #10b981;
+        }
+        
+        .position-item.negative {
+            border-left: 4px solid #ef4444;
+        }
+        
+        .trades-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .trades-table th {
+            background: #667eea;
+            color: white;
+            padding: 12px 8px;
+            text-align: left;
+            font-size: 12px;
+        }
+        
+        .trades-table td {
+            padding: 10px 8px;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 13px;
+        }
+        
+        .trades-table tr:last-child td {
+            border-bottom: none;
+        }
+        
+        .side-buy {
+            color: #10b981;
+            font-weight: 600;
+        }
+        
+        .side-sell {
+            color: #ef4444;
+            font-weight: 600;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .error {
+            background: #fee;
+            color: #c00;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #c00;
+        }
+        
+        .success {
+            background: #efe;
+            color: #0c0;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #0c0;
+        }
+        
+        @media (max-width: 480px) {
+            .container {
+                padding: 0;
+            }
+            
+            .card {
+                padding: 16px;
+                margin-bottom: 16px;
+            }
+            
+            h1 {
+                font-size: 24px;
+                margin-bottom: 20px;
+            }
+            
+            .trades-table {
+                font-size: 11px;
+            }
+            
+            .trades-table th,
+            .trades-table td {
+                padding: 8px 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 钱包追踪系统</h1>
+        
+        <!-- 验证手机号 -->
+        <div class="card" id="phoneCard">
+            <div class="input-group">
+                <label>手机号</label>
+                <input type="tel" id="phoneInput" placeholder="请输入手机号" maxlength="11">
+            </div>
+            <button class="btn" onclick="verifyPhone()">验证手机号</button>
+            <div id="phoneMessage"></div>
+        </div>
+        
+        <!-- 输入钱包地址 -->
+        <div class="card" id="walletCard" style="display: none;">
+            <div class="input-group">
+                <label>钱包地址</label>
+                <input type="text" id="addressInput" placeholder="0x..." maxlength="42">
+            </div>
+            <button class="btn" onclick="trackWallet()">开始追踪</button>
+            <button class="btn btn-secondary" onclick="resetForm()">重置</button>
+            <div id="walletMessage"></div>
+        </div>
+        
+        <!-- 统计数据 -->
+        <div class="card" id="statsCard" style="display: none;">
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="totalEquity">$0</div>
+                    <div class="stat-label">总权益</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="realizedPnL">$0</div>
+                    <div class="stat-label">已实现盈亏</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="totalTrades">0</div>
+                    <div class="stat-label">交易次数</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="positionsCount">0</div>
+                    <div class="stat-label">当前持仓</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 图表 -->
+        <div class="card" id="chartCard" style="display: none;">
+            <h3 style="margin-bottom: 16px; text-align: center;">净值曲线</h3>
+            <div class="chart-container">
+                <canvas id="chartCanvas"></canvas>
+            </div>
+        </div>
+        
+        <!-- 持仓信息 -->
+        <div class="card" id="positionsCard" style="display: none;">
+            <h3 style="margin-bottom: 16px;">当前持仓</h3>
+            <div id="positionsContainer"></div>
+        </div>
+        
+        <!-- 交易记录 -->
+        <div class="card" id="tradesCard" style="display: none;">
+            <h3 style="margin-bottom: 16px;">交易记录</h3>
+            <div style="overflow-x: auto;">
+                <table class="trades-table">
+                    <thead>
+                        <tr>
+                            <th>时间</th>
+                            <th>币种</th>
+                            <th>方向</th>
+                            <th>价格</th>
+                            <th>数量</th>
+                            <th>手续费</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tradesTableBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let verifiedPhone = '';
+        let chart = null;
+        
+        // 验证手机号
+        async function verifyPhone() {
+            const phone = document.getElementById('phoneInput').value.trim();
+            const messageDiv = document.getElementById('phoneMessage');
+            
+            if (!phone) {
+                messageDiv.innerHTML = '<div class="error">请输入手机号</div>';
+                return;
+            }
+            
+            messageDiv.innerHTML = '<div class="loading"><div class="spinner"></div>验证中...</div>';
+            
+            try {
+                const response = await fetch('/api/verify-phone', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({phone: phone})
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    verifiedPhone = phone;
+                    messageDiv.innerHTML = '<div class="success">✓ 验证成功</div>';
+                    document.getElementById('walletCard').style.display = 'block';
+                } else {
+                    messageDiv.innerHTML = `<div class="error">${data.message}</div>`;
+                }
+            } catch (error) {
+                messageDiv.innerHTML = '<div class="error">验证失败，请重试</div>';
+            }
+        }
+        
+        // 追踪钱包
+        async function trackWallet() {
+            const address = document.getElementById('addressInput').value.trim();
+            const messageDiv = document.getElementById('walletMessage');
+            
+            if (!address) {
+                messageDiv.innerHTML = '<div class="error">请输入钱包地址</div>';
+                return;
+            }
+            
+            messageDiv.innerHTML = '<div class="loading"><div class="spinner"></div>加载数据中...</div>';
+            
+            try {
+                const response = await fetch('/api/trades', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        address: address,
+                        phone: verifiedPhone
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayData(data);
+                    messageDiv.innerHTML = '<div class="success">✓ 数据加载成功</div>';
+                } else {
+                    messageDiv.innerHTML = `<div class="error">${data.message}</div>`;
+                }
+            } catch (error) {
+                messageDiv.innerHTML = '<div class="error">加载失败，请检查钱包地址</div>';
+            }
+        }
+        
+        // 显示数据
+        function displayData(data) {
+            // 显示统计数据
+            document.getElementById('statsCard').style.display = 'block';
+            document.getElementById('totalEquity').textContent = '$' + data.total_equity.toFixed(2);
+            document.getElementById('realizedPnL').textContent = '$' + data.realized_pnl.toFixed(2);
+            document.getElementById('totalTrades').textContent = data.trades.length;
+            document.getElementById('positionsCount').textContent = data.positions.length;
+            
+            // 显示图表
+            document.getElementById('chartCard').style.display = 'block';
+            renderChart(data.chart_data);
+            
+            // 显示持仓
+            if (data.positions && data.positions.length > 0) {
+                document.getElementById('positionsCard').style.display = 'block';
+                renderPositions(data.positions);
+            }
+            
+            // 显示交易记录
+            document.getElementById('tradesCard').style.display = 'block';
+            renderTrades(data.trades);
+        }
+        
+        // 渲染图表
+        function renderChart(chartData) {
+            const ctx = document.getElementById('chartCanvas').getContext('2d');
+            
+            if (chart) {
+                chart.destroy();
+            }
+            
+            const labels = chartData.map(d => {
+                const date = new Date(d.time);
+                return date.toLocaleDateString('zh-CN') + ' ' + date.toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'});
+            });
+            
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '账户净值',
+                        data: chartData.map(d => d.net_value),
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#667eea'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            ticks: {
+                                callback: function(value) {
+                                    return '$' + value.toFixed(2);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 渲染持仓
+        function renderPositions(positions) {
+            const container = document.getElementById('positionsContainer');
+            container.innerHTML = '';
+            
+            positions.forEach(pos => {
+                const div = document.createElement('div');
+                div.className = 'position-item ' + (pos.unrealized_pnl >= 0 ? 'positive' : 'negative');
+                div.innerHTML = `
+                    <div>
+                        <strong>${pos.symbol}</strong><br>
+                        <small>持仓: ${pos.size} | 均价: $${pos.entry_price.toFixed(2)}</small>
+                    </div>
+                    <div style="text-align: right;">
+                        <strong>${pos.unrealized_pnl >= 0 ? '+' : ''}$${pos.unrealized_pnl.toFixed(2)}</strong><br>
+                        <small>现价: $${pos.current_price.toFixed(2)}</small>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+        
+        // 渲染交易记录
+        function renderTrades(trades) {
+            const tbody = document.getElementById('tradesTableBody');
+            tbody.innerHTML = '';
+            
+            trades.forEach(trade => {
+                const tr = document.createElement('tr');
+                const date = new Date(trade.timestamp);
+                tr.innerHTML = `
+                    <td>${date.toLocaleString('zh-CN')}</td>
+                    <td>${trade.symbol}</td>
+                    <td><span class="side-${trade.side.toLowerCase()}">${trade.side}</span></td>
+                    <td>$${trade.price.toFixed(2)}</td>
+                    <td>${trade.size}</td>
+                    <td>$${trade.fee.toFixed(4)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+        
+        // 重置表单
+        function resetForm() {
+            verifiedPhone = '';
+            document.getElementById('phoneInput').value = '';
+            document.getElementById('addressInput').value = '';
+            document.getElementById('phoneCard').style.display = 'block';
+            document.getElementById('walletCard').style.display = 'none';
+            document.getElementById('statsCard').style.display = 'none';
+            document.getElementById('chartCard').style.display = 'none';
+            document.getElementById('positionsCard').style.display = 'none';
+            document.getElementById('tradesCard').style.display = 'none';
+            document.getElementById('phoneMessage').innerHTML = '';
+            document.getElementById('walletMessage').innerHTML = '';
+            
+            if (chart) {
+                chart.destroy();
+                chart = null;
+            }
+        }
+        
+        // 回车提交
+        document.getElementById('phoneInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') verifyPhone();
+        });
+        
+        document.getElementById('addressInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') trackWallet();
+        });
+    </script>
+</body>
+</html>
+
